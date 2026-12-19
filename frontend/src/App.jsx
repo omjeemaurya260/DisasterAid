@@ -10,7 +10,10 @@ import {
 } from 'recharts'
 import './App.css'
 
-const API = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
+const API = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? 'http://localhost:8000' : '')
+).replace(/\/+$/, '')
 const ROUTES = {
   Dashboard: '/',
   'Inventory Management': '/inventory',
@@ -26,6 +29,7 @@ const COLORS = ['#1d4ed8', '#f97316', '#ef4444', '#14b8a6', '#8b5cf6', '#64748b'
 
 async function api(path, options = {}) {
   try {
+    if (!API) throw new Error('Backend URL is not configured')
     const response = await fetch(`${API}${path}`, {
       ...options,
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
@@ -112,12 +116,30 @@ function PanelHead({ title, subtitle }) {
   return <div className="panel-head"><div><h3>{title}</h3><p>{subtitle}</p></div></div>
 }
 
-function Dashboard({ refreshKey }) {
+function Dashboard({ refreshKey, refresh }) {
   const [data, setData] = useState(null)
   const [analytics, setAnalytics] = useState(null)
+  const [loadError, setLoadError] = useState('')
   useEffect(() => {
-    Promise.all([api('/api/dashboard'), api('/api/analytics')]).then(([d, a]) => { setData(d); setAnalytics(a) })
+    let active = true
+    Promise.all([api('/api/dashboard'), api('/api/analytics')])
+      .then(([d, a]) => {
+        if (active) {
+          setData(d)
+          setAnalytics(a)
+          setLoadError('')
+        }
+      })
+      .catch(error => {
+        if (active) setLoadError(error.message)
+      })
+    return () => { active = false }
   }, [refreshKey])
+  if (loadError) return <div className="page"><section className="panel" role="alert">
+    <h2>Dashboard data is unavailable</h2>
+    <p>Could not connect to the live API: {loadError}. Check the deployed VITE_API_BASE_URL and backend health, then retry.</p>
+    <button className="primary-btn" onClick={refresh}>Retry</button>
+  </section></div>
   if (!data || !analytics) return <div className="loading">Loading dashboard…</div>
   return (
     <div className="page">
@@ -255,7 +277,7 @@ function AppContent() {
   }, [])
   if (!loggedIn) return <Login onLogin={() => setLoggedIn(true)} />
   const views = {
-    Dashboard: <Dashboard refreshKey={refreshKey} />,
+    Dashboard: <Dashboard refreshKey={refreshKey} refresh={refresh} />,
     'Inventory Management': <Inventory refresh={refresh} />,
     'Affected Areas': <Areas />,
     'AI Predictions': <Predictions refresh={refresh} />,
