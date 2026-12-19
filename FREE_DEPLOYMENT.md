@@ -67,7 +67,7 @@ The Render filesystem is not persistent. The model is generated during the build
 ## 4. Configure GitHub Pages and deploy the frontend
 
 1. In the GitHub repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
-2. Open **Settings → Secrets and variables → Actions → Variables** and add a repository variable:
+2. The workflow defaults to `https://disasteraid-api.onrender.com`, matching the Render service name in `render.yaml`. If your Render service has a different URL, open **Settings → Secrets and variables → Actions → Variables** and add a repository variable:
    - Name: `VITE_API_BASE_URL`
    - Value: your Render API base URL, such as `https://disasteraid-api.onrender.com` (no trailing slash and no `/api` suffix).
 3. Push the deployment files to `main`, or use **Actions → Deploy frontend to GitHub Pages → Run workflow**.
@@ -76,7 +76,7 @@ The Render filesystem is not persistent. The model is generated during the build
    - API health: `<your-render-url>/api/health`
    - API docs: `<your-render-url>/docs`
 
-The Vite config uses the repository-specific `/DisasterAid/` base path. React navigation uses hash URLs (for example `/#/inventory`), which work with GitHub Pages without server-side SPA rewrite support. The Actions build intentionally fails if `VITE_API_BASE_URL` has not been configured.
+The Vite config uses the repository-specific `/DisasterAid/` base path. React navigation uses hash URLs (for example `/#/inventory`), which work with GitHub Pages without server-side SPA rewrite support. The `VITE_API_BASE_URL` variable is optional when using the default Render service hostname. Set it if your service uses a different URL.
 
 ## 5. Verify the deployed workflow
 
@@ -97,7 +97,7 @@ If browser API requests fail, verify the `VITE_API_BASE_URL` Actions variable, t
 
 | Variable | Where | Required | Purpose |
 |---|---|---:|---|
-| `VITE_API_BASE_URL` | GitHub Actions repository variable | Yes | Public FastAPI base URL embedded in the static frontend build |
+| `VITE_API_BASE_URL` | GitHub Actions repository variable | No (defaults to the Render service URL above) | Public FastAPI base URL embedded in the static frontend build |
 | `DATABASE_URL` | Render environment; optionally local shell for migration | Yes in production | Neon PostgreSQL URL; local development defaults to `backend/disaster.db` SQLite |
 | `CORS_ORIGINS` | Render environment | Yes | Comma-separated allowed browser origins; set to the GitHub Pages origin |
 | `PORT` | Provided by Render | Yes | Render-assigned HTTP port; do not hardcode it |
