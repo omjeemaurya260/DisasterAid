@@ -1,10 +1,13 @@
 import csv
 import io
+import os
+from contextlib import asynccontextmanager
 from datetime import datetime
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
@@ -14,25 +17,35 @@ from .seed import seed_database
 from ml.predict import generate_predictions
 
 
-app = FastAPI(title="DisasterAid AI API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    seed_database()
+    yield
+
+
+app = FastAPI(title="DisasterAid AI API", version="1.0.0", lifespan=lifespan)
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-@app.on_event("startup")
-def startup():
-    Base.metadata.create_all(bind=engine)
-    seed_database()
-
-
 @app.get("/api/health")
-def health():
-    return {"status": "ok", "simulated": True}
+def health(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "connected", "simulated": True}
 
 
 @app.get("/api/dashboard")

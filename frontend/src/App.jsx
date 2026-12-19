@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle, AreaChart, Boxes, ChevronRight, Download, LayoutDashboard,
   Menu, PackagePlus, Search, Settings as SettingsIcon, ShieldAlert, Sparkles, Users, X
@@ -9,18 +10,36 @@ import {
 } from 'recharts'
 import './App.css'
 
-const API = 'http://localhost:8000'
+const API = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
+const ROUTES = {
+  Dashboard: '/',
+  'Inventory Management': '/inventory',
+  'Affected Areas': '/areas',
+  'AI Predictions': '/predictions',
+  'Shortage Alerts': '/alerts',
+  'Analytics & Reports': '/analytics',
+  Settings: '/settings',
+}
+const ROUTE_PAGES = Object.fromEntries(Object.entries(ROUTES).map(([label, path]) => [path, label]))
 const CATEGORIES = ['Food', 'Drinking Water', 'Medicines', 'Blankets', 'Clothing', 'Emergency Kits']
 const COLORS = ['#1d4ed8', '#f97316', '#ef4444', '#14b8a6', '#8b5cf6', '#64748b']
 
 async function api(path, options = {}) {
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-  })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
-  if (response.status === 204) return null
-  return response.json()
+  try {
+    const response = await fetch(`${API}${path}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    })
+    if (!response.ok) throw new Error(`API request failed (${response.status})`)
+    const result = response.status === 204 ? null : await response.json()
+    window.dispatchEvent(new CustomEvent('disasteraid:api-status', { detail: '' }))
+    return result
+  } catch (error) {
+    window.dispatchEvent(new CustomEvent('disasteraid:api-status', {
+      detail: `${error.message}. Check VITE_API_BASE_URL and backend availability.`,
+    }))
+    throw error
+  }
 }
 
 function Login({ onLogin }) {
@@ -141,8 +160,12 @@ function Inventory({ refresh }) {
   const [areaId, setAreaId] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', category: 'Food', area_id: '', available_quantity: '', unit: 'kg', daily_consumption: '' })
-  const load = () => api(`/api/resources?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}${areaId ? `&area_id=${areaId}` : ''}`).then(setResources)
-  useEffect(() => { load(); api('/api/areas').then(setAreas) }, [search, category, areaId])
+  const load = useCallback(
+    () => api(`/api/resources?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}${areaId ? `&area_id=${areaId}` : ''}`).then(setResources),
+    [search, category, areaId],
+  )
+  useEffect(() => { load() }, [load])
+  useEffect(() => { api('/api/areas').then(setAreas) }, [])
   const submit = async e => { e.preventDefault(); await api('/api/resources', { method: 'POST', body: JSON.stringify({ ...form, area_id: Number(form.area_id), available_quantity: Number(form.available_quantity), daily_consumption: Number(form.daily_consumption) }) }); setShowForm(false); load(); refresh() }
   const remove = async id => { await api(`/api/resources/${id}`, { method: 'DELETE' }); load(); refresh() }
   return (
@@ -175,8 +198,8 @@ function Areas() {
   const [areas, setAreas] = useState([])
   const [show, setShow] = useState(false)
   const [form, setForm] = useState({ name: '', disaster_type: 'Flood', affected_population: '', severity_level: 'Moderate' })
-  const load = () => api('/api/areas').then(setAreas)
-  useEffect(load, [])
+  const load = useCallback(() => api('/api/areas').then(setAreas), [])
+  useEffect(() => { load() }, [load])
   const submit = async e => { e.preventDefault(); await api('/api/areas', { method: 'POST', body: JSON.stringify({...form, affected_population: Number(form.affected_population)}) }); setShow(false); load() }
   return <div className="page"><div className="toolbar right"><button className="primary-btn" onClick={() => setShow(true)}><PackagePlus size={17} /> Add Area</button></div>
     {show && <form className="resource-form" onSubmit={submit}><input required placeholder="Area name" value={form.name} onChange={e => setForm({...form, name:e.target.value})} /><select value={form.disaster_type} onChange={e=>setForm({...form, disaster_type:e.target.value})}>{['Flood','Earthquake','Cyclone','Landslide'].map(x=><option key={x}>{x}</option>)}</select><input required type="number" min="1" placeholder="Affected population" value={form.affected_population} onChange={e=>setForm({...form, affected_population:e.target.value})} /><select value={form.severity_level} onChange={e=>setForm({...form,severity_level:e.target.value})}>{['Low','Moderate','High','Critical'].map(x=><option key={x}>{x}</option>)}</select><button className="primary-btn">Save</button><button type="button" className="secondary-btn" onClick={()=>setShow(false)}>Cancel</button></form>}
@@ -187,8 +210,8 @@ function Areas() {
 function Predictions({ refresh }) {
   const [predictions, setPredictions] = useState([])
   const [loading, setLoading] = useState(false)
-  const load = () => api('/api/predictions').then(setPredictions)
-  useEffect(load, [])
+  const load = useCallback(() => api('/api/predictions').then(setPredictions), [])
+  useEffect(() => { load() }, [load])
   const generate = async () => { setLoading(true); await api('/api/predictions/generate', { method: 'POST', body: '{}' }); await load(); setLoading(false); refresh() }
   return <div className="page"><div className="toolbar right"><button className="primary-btn" onClick={generate} disabled={loading}><Sparkles size={17} /> {loading ? 'Generating…' : 'Generate 7-Day Predictions'}</button></div>
     <section className="panel table-panel"><table><thead><tr><th>Resource</th><th>Affected Area</th><th>Predicted 7-Day Demand</th><th>Available Stock</th><th>Resource Gap</th><th>Coverage</th><th>Status</th></tr></thead><tbody>{predictions.map(p => <tr key={p.id}><td><strong>{p.resource_name}</strong></td><td>{p.area_name}</td><td>{p.predicted_demand}</td><td>{p.available_stock}</td><td className={p.resource_gap > 0 ? 'danger-text' : ''}>{p.resource_gap}</td><td>{p.coverage_days} days</td><td><span className={`status ${p.shortage_status.toLowerCase()}`}>{p.shortage_status}</span></td></tr>)}</tbody></table>{!predictions.length && <div className="empty-state">Generate predictions to view demand forecasts</div>}</section>
@@ -197,15 +220,15 @@ function Predictions({ refresh }) {
 
 function Alerts({ refresh }) {
   const [alerts, setAlerts] = useState([])
-  const load = () => api('/api/alerts').then(setAlerts)
-  useEffect(load, [])
+  const load = useCallback(() => api('/api/alerts').then(setAlerts), [])
+  useEffect(() => { load() }, [load])
   const review = async id => { await api(`/api/alerts/${id}/review`, { method: 'PUT' }); load(); refresh() }
   return <div className="page"><div className="alert-summary"><AlertTriangle /><div><strong>{alerts.filter(a => a.status !== 'Reviewed').length}</strong><span>Active alerts</span></div></div><section className="panel table-panel"><table><thead><tr><th>Alert</th><th>Area</th><th>Shortage</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>{alerts.map(a => <tr key={a.id}><td><strong>{a.resource_name}</strong></td><td>{a.area_name}</td><td>{a.shortage_quantity}</td><td><span className={`status ${a.severity.toLowerCase()}`}>{a.severity}</span></td><td>{a.status}</td><td>{a.status !== 'Reviewed' && <button className="secondary-btn" onClick={() => review(a.id)}>Mark reviewed</button>}</td></tr>)}</tbody></table>{!alerts.length && <div className="empty-state">No alerts generated</div>}</section></div>
 }
 
 function Analytics() {
   const [data, setData] = useState(null)
-  useEffect(() => api('/api/analytics').then(setData), [])
+  useEffect(() => { api('/api/analytics').then(setData) }, [])
   if (!data) return <div className="loading">Loading analytics…</div>
   return <div className="page"><div className="toolbar right"><a className="primary-btn" href={`${API}/api/reports/export`}><Download size={17} /> Export CSV Report</a></div><div className="chart-grid"><section className="panel wide"><PanelHead title="Area-wise Resource Shortage" subtitle="Predicted gap by affected area" /><ResponsiveContainer width="100%" height={300}><BarChart data={data.area_shortages}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" tick={{fontSize:11}} /><YAxis /><Tooltip /><Bar dataKey="gap" fill="#ef4444" radius={[5,5,0,0]} /></BarChart></ResponsiveContainer></section><section className="panel"><PanelHead title="Availability Comparison" subtitle="Available versus predicted demand" /><ResponsiveContainer width="100%" height={300}><BarChart data={data.resource_comparison}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" hide /><YAxis /><Tooltip /><Bar dataKey="available" fill="#1d4ed8" /><Bar dataKey="demand" fill="#f97316" /></BarChart></ResponsiveContainer></section></div></div>
 }
@@ -215,12 +238,21 @@ function Settings() {
   return <div className="page"><section className="panel settings-panel"><h3>Prediction Settings</h3><p>Configure the safety threshold used for LOW and CRITICAL classifications.</p><label>Safety threshold (%)<input type="number" value={threshold} onChange={e => setThreshold(e.target.value)} /></label><button className="primary-btn" onClick={() => window.alert(`Safety threshold set to ${threshold}%`)}>Save Settings</button><div className="data-note">All operational values are simulated and not connected to real emergency systems.</div></section></div>
 }
 
-export default function App() {
+function AppContent() {
   const [loggedIn, setLoggedIn] = useState(false)
-  const [page, setPage] = useState('Dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [apiError, setApiError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const page = ROUTE_PAGES[location.pathname] || 'Dashboard'
+  const setPage = label => navigate(ROUTES[label])
   const refresh = () => setRefreshKey(k => k + 1)
+  useEffect(() => {
+    const onApiStatus = event => setApiError(event.detail)
+    window.addEventListener('disasteraid:api-status', onApiStatus)
+    return () => window.removeEventListener('disasteraid:api-status', onApiStatus)
+  }, [])
   if (!loggedIn) return <Login onLogin={() => setLoggedIn(true)} />
   const views = {
     Dashboard: <Dashboard refreshKey={refreshKey} />,
@@ -231,5 +263,9 @@ export default function App() {
     'Analytics & Reports': <Analytics />,
     Settings: <Settings />,
   }
-  return <div className="app-shell"><Sidebar page={page} setPage={setPage} open={sidebarOpen} setOpen={setSidebarOpen} /><main><Header page={page} setOpen={setSidebarOpen} />{views[page]}</main></div>
+  return <div className="app-shell"><Sidebar page={page} setPage={setPage} open={sidebarOpen} setOpen={setSidebarOpen} /><main><Header page={page} setOpen={setSidebarOpen} />{apiError && <div className="api-error-banner" role="alert">{apiError}</div>}{views[page]}</main></div>
+}
+
+export default function App() {
+  return <HashRouter><AppContent /></HashRouter>
 }

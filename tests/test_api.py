@@ -10,6 +10,7 @@ def test_health():
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["simulated"] is True
+    assert response.json()["database"] == "connected"
 
 
 def test_dashboard_is_database_backed():
@@ -43,7 +44,10 @@ def test_prediction_generation():
     response = client.post("/api/predictions/generate")
     assert response.status_code == 200
     assert response.json()["predictions_generated"] > 0
-    assert client.get("/api/predictions").status_code == 200
+    predictions = client.get("/api/predictions")
+    assert predictions.status_code == 200
+    assert any(item["predicted_demand"] > 0 for item in predictions.json())
+    assert client.get("/api/alerts").json()
 
 
 def test_alerts_and_report():
@@ -52,3 +56,4 @@ def test_alerts_and_report():
     report = client.get("/api/reports/export")
     assert report.status_code == 200
     assert "text/csv" in report.headers["content-type"]
+    assert "SIMULATED DATA" in report.text

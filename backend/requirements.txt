@@ -9,4 +9,5 @@ joblib
 python-multipart
 pytest
 httpx
+psycopg[binary]>=3.2
 

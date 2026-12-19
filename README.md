@@ -54,3 +54,5 @@ npm run dev
 Open `http://localhost:5173` and sign in with any username/password. This is deliberately a simulated login.
 
 API documentation: `http://localhost:8000/docs`
+
+For GitHub Pages + Render Free + Neon Free deployment, data migration, provider limitations, and verification steps, see [FREE_DEPLOYMENT.md](./FREE_DEPLOYMENT.md).
