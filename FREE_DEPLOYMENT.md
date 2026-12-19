@@ -66,11 +66,11 @@ The Render filesystem is not persistent. The model is generated during the build
 
 ## 4. Configure GitHub Pages and deploy the frontend
 
-1. In the GitHub repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
+1. In the GitHub repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. Changing this setting does not start a deployment by itself.
 2. Open **Settings → Secrets and variables → Actions → Variables** and add a repository variable:
    - Name: `VITE_API_BASE_URL`
    - Value: your Render API base URL, such as `https://disasteraid-api.onrender.com` (no trailing slash and no `/api` suffix).
-3. Push the deployment files to `main`, or use **Actions → Deploy frontend to GitHub Pages → Run workflow**.
+3. After changing the Pages source, use **Actions → Deploy frontend to GitHub Pages → Run workflow** (or push a commit to `main`) to publish the frontend.
 4. Once Actions completes, open:
    - Frontend: `https://omjeemaurya260.github.io/DisasterAid/`
    - API health: `<your-render-url>/api/health`
