@@ -3,16 +3,13 @@ name: Deploy frontend to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: pages
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Setup Node.js
@@ -44,9 +41,14 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
-          test -n "$VITE_API_BASE_URL" || (echo "Set the VITE_API_BASE_URL repository variable before deploying." && exit 1)
           npm test
+          npm run lint
           npm run build
+          test -f dist/index.html
+          test -n "$(find dist/assets -name '*.js' -print -quit)"
+          test -n "$(find dist/assets -name '*.css' -print -quit)"
+          test ! -e dist/README.md
+          grep -q '<title>DisasterAid AI</title>' dist/index.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
