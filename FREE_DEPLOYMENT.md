@@ -76,7 +76,7 @@ The Render filesystem is not persistent. The model is generated during the build
    - API health: `<your-render-url>/api/health`
    - API docs: `<your-render-url>/docs`
 
-The Vite config uses the repository-specific `/DisasterAid/` base path. React navigation uses hash URLs (for example `/#/inventory`), which work with GitHub Pages without server-side SPA rewrite support. The Actions build intentionally fails if `VITE_API_BASE_URL` has not been configured.
+The Vite config uses the repository-specific `/DisasterAid/` base path. React navigation uses hash URLs (for example `/#/inventory`), which work with GitHub Pages without server-side SPA rewrite support. The Actions artifact contains only `frontend/dist`, never the repository root or `README.md`. If `VITE_API_BASE_URL` is unset, the React app still builds but backend requests show the in-app connection error; set the variable to the Render service URL to enable API functionality. Production builds do not fall back to `localhost`.
 
 ## 5. Verify the deployed workflow
 
